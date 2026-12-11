@@ -1,0 +1,71 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/mpc-bioinformatics/xic-extractor/main/assets/schema_input.json",
+    "title": "XIC-Extractor extraction_csv schema",
+    "description": "Schema for the file provided with params.extraction_csv. Each row defines one XIC: an identifier, an m/z window (either 'mz_start'/'mz_end' or 'mz'/'ppm') and an optional retention time window.",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "identifier": {
+                "type": "string",
+                "pattern": "^\\S+$",
+                "errorMessage": "Identifier must be provided and cannot contain spaces"
+            },
+            "mz_start": {
+                "type": ["number", "null"],
+                "exclusiveMinimum": 0,
+                "errorMessage": "mz_start must be a positive number (or empty if 'mz' and 'ppm' are given)"
+            },
+            "mz_end": {
+                "type": ["number", "null"],
+                "exclusiveMinimum": 0,
+                "errorMessage": "mz_end must be a positive number (or empty if 'mz' and 'ppm' are given)"
+            },
+            "rt_start": {
+                "type": ["number", "null"],
+                "minimum": 0,
+                "errorMessage": "rt_start must be a non-negative number in minutes (or empty for the whole run)"
+            },
+            "rt_end": {
+                "type": ["number", "null"],
+                "minimum": 0,
+                "errorMessage": "rt_end must be a non-negative number in minutes (or empty for the whole run)"
+            },
+            "mz": {
+                "type": ["number", "null"],
+                "exclusiveMinimum": 0,
+                "errorMessage": "mz must be a positive number (or empty if 'mz_start' and 'mz_end' are given)"
+            },
+            "ppm": {
+                "type": ["number", "null"],
+                "exclusiveMinimum": 0,
+                "errorMessage": "ppm must be a positive number (or empty if 'mz_start' and 'mz_end' are given)"
+            },
+            "ms_level": {
+                "type": "string",
+                "enum": ["ms", "ms2", "ms3"],
+                "errorMessage": "ms_level must be one of 'ms' (MS1), 'ms2' (MS2) or 'ms3' (MS3)"
+            }
+        },
+        "required": ["identifier", "ms_level"],
+        "anyOf": [
+            {
+                "required": ["mz_start", "mz_end"],
+                "properties": {
+                    "mz_start": { "type": "number" },
+                    "mz_end": { "type": "number" }
+                },
+                "errorMessage": "Either 'mz_start' and 'mz_end' or 'mz' and 'ppm' must be provided"
+            },
+            {
+                "required": ["mz", "ppm"],
+                "properties": {
+                    "mz": { "type": "number" },
+                    "ppm": { "type": "number" }
+                },
+                "errorMessage": "Either 'mz_start' and 'mz_end' or 'mz' and 'ppm' must be provided"
+            }
+        ]
+    }
+}

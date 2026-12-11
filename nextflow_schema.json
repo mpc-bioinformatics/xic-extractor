@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/mpc-bioinformatics/xic-extractor/main/nextflow_schema.json",
+    "title": "XIC-Extractor pipeline parameters",
+    "description": "A simple XIC-Extractor from RAW-Spectra files for MS1 and MS2 data",
+    "type": "object",
+    "allOf": [
+        { "$ref": "#/$defs/input_output_options" },
+        { "$ref": "#/$defs/visualization_options" },
+        { "$ref": "#/$defs/container_options" }
+    ],
+    "$defs": {
+        "input_output_options": {
+            "title": "Input/output options",
+            "type": "object",
+            "fa_icon": "fas fa-terminal",
+            "description": "Define where the pipeline should find input data and save output data.",
+            "required": ["raw_spectra", "extraction_csv"],
+            "properties": {
+                "raw_spectra": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Path to the folder containing the raw spectra files. Either '.raw' (Thermo) or '.d' (Bruker) files; don't mix both types in the same folder."
+                },
+                "extraction_csv": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "schema": "assets/schema_input.json",
+                    "fa_icon": "fas fa-file-csv",
+                    "description": "Path to the CSV file defining which XICs to extract.",
+                    "help_text": "Each row defines one XIC and must provide either 'mz_start' and 'mz_end' or 'mz' and 'ppm'. 'rt_start' and 'rt_end' are optional (whole run if empty). See 'example_extraction.csv' and assets/schema_input.json for the full specification."
+                },
+                "trafoxmls": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Optional path to a folder containing '.trafoXML' files (OpenMS) used to correct retention times in the visualization. Files are matched to the raw spectra by file name. Empty (default) for no RT alignment.",
+                    "help_text": "Every raw spectra file must have a corresponding '.trafoXML' file with the same base name."
+                },
+                "outdir": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "description": "The output directory where the extracted XICs and visualizations are saved.",
+                    "help_text": "Defaults to the folder 'results' in the launch directory."
+                }
+            }
+        },
+        "visualization_options": {
+            "title": "Visualization options",
+            "type": "object",
+            "fa_icon": "fas fa-chart-line",
+            "description": "Options for the optional Plotly visualization of the extracted XICs.",
+            "properties": {
+                "export_visualization": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Export interactive Plotly (HTML), PNG and JSON visualizations of the extracted XICs in addition to the HDF5 files."
+                },
+                "group_regex": {
+                    "type": "string",
+                    "default": "(.*)",
+                    "description": "Regular expression used to color files of the same group alike in the visualizations. The first capture group is used for grouping.",
+                    "help_text": "Defaults to '(.*)', which groups by the whole file name. Example: '(Control|Treat)' groups files by the first occurrence of 'Control' or 'Treat' in their name."
+                }
+            }
+        },
+        "container_options": {
+            "title": "Container options",
+            "type": "object",
+            "fa_icon": "fas fa-box",
+            "description": "Advanced options for the Docker container used by the workflow.",
+            "properties": {
+                "xic_version": {
+                    "type": "string",
+                    "default": "1.0",
+                    "description": "Release version of the 'luxii/xic-extractor' container, mirrored into the manifest. Only override to use a different container build."
+                }
+            }
+        }
+    }
+}

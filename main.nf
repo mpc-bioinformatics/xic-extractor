@@ -1,6 +1,8 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
+include { validateParameters; samplesheetToList } from 'plugin/nf-schema'
+
 // REQUIRED parameters for standalone execution (defaults are provided as an examples)
 params.raw_spectra = "$PWD/raws"  // RAW-Spectra (either .d  or .raw)
 params.extraction_csv = "$PWD/xics_to_extract.csv" // A CSV list (as described in the README.md), which tells this worklfow which XICS (or other slicings) to extract
@@ -8,17 +10,27 @@ params.group_regex = "(.*)"  // Regex for grouping. This is used for coloring in
 params.export_visualization = false
 
 // Optional Parameters
-params.trafoxmls = "$PWD/trafoxmls" // RT aligned XMLs (from OpenMS) which need to correspond to the raw_spectra files (for RT alignment). Specify an empty folder for no alignment
+params.trafoxmls = "" // Optional: folder with RT aligned XMLs (from OpenMS) which need to correspond to the raw_spectra files (for RT alignment). Empty (default) for no alignment
 params.outdir = "$PWD/results"  // Output-Directory of the XICs and visualizations
+
+// Coerces a CLI value to Boolean. Nextflow 26+'s strict CLI parser keeps all values as strings,
+// so '--export_visualization false' would otherwise be the truthy string 'false'. No-op under 25.x.
+def toBool(value) { value.toString().toBoolean() }
 
 
 workflow {
+    // Validate all parameters against nextflow_schema.json and the extraction CSV against assets/schema_input.json
+    validateParameters()
+    samplesheetToList(params.extraction_csv, "$projectDir/assets/schema_input.json")
+
     rawfiles = Channel.fromPath(params.raw_spectra + "/*.{raw,d}", type: "any")
     xics_to_extract = Channel.fromPath(params.extraction_csv)
-    if(params.trafoxmls == "") {
+    // '--trafoxmls ""' arrives as boolean true under the 25.x parser
+    def trafoxmls_dir = params.trafoxmls instanceof String ? params.trafoxmls : ""
+    if(trafoxmls_dir == "") {
         trafoXMLs = Channel.empty()
     } else {
-        trafoXMLs = Channel.fromPath(params.trafoxmls + "/*.trafoXML")
+        trafoXMLs = Channel.fromPath(trafoxmls_dir + "/*.trafoXML")
     }
     
     extract_xics(rawfiles, xics_to_extract, trafoXMLs)
@@ -44,7 +56,7 @@ workflow extract_xics {
             .map({ it -> tuple(it[0], it[1], it[2] == null ? file("NULL___" + new java.util.Random().nextLong() + ".trafoXML") : it[2] ) })
 
         // Visualize in Plotly Plots
-        if (params.export_visualization) {
+        if (toBool(params.export_visualization)) {
             visualize_xics_via_plotly(
                 xics_and_trafos.map({ it -> it[1] }).collect(),
                 xics_and_trafos.map({ it -> it[2] }).collect()
@@ -52,8 +64,8 @@ workflow extract_xics {
         }
 
     emit:
-        xics_and_trafos.map({ it -> it[1] }).collect()  // HDF5 files
-        xics_and_trafos.map({ it -> it[2] }).collect()  // Optional TrafoXML (otherwise empty files, with "NULL___" prefixed)
+        hdf5_files = xics_and_trafos.map({ it -> it[1] }).collect()  // HDF5 files
+        trafoXMLs = xics_and_trafos.map({ it -> it[2] }).collect()  // Optional TrafoXML (otherwise empty files, with "NULL___" prefixed)
 }
 
 
@@ -72,6 +84,7 @@ process retrieve_xics_from_raw_spectra {
     output:
     tuple val("${raw_file.baseName}"), path("${raw_file.baseName}.hdf5")
 
+    script:
     """
     if [[ $raw_file == *.raw ]]
     then
@@ -95,6 +108,8 @@ process visualize_xics_via_plotly {
 
     output:
     tuple file("*.html"), file("*.png"), file("*.json")
+
+    script:
     """
     CONCAT_HDF5=""
     for file in $hdf5_xics
